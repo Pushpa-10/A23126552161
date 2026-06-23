@@ -1,20 +1,33 @@
-import { useState, useEffect } from "react";
-import { fetchNotifications } from "../apis/notifications";
+import { useEffect, useState } from "react";
+import { fetchNotifications } from "../api/notifications";
+import { Log } from "../middleware/logger";
 
-export function useNotifications() {
+export function useNotifications({ page, limit, notification_type } = {}) {
   const [notifications, setNotifications] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const load = async () => {
-      const data = await fetchNotifications();
-      setNotifications(data.notifications ?? []);
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await fetchNotifications({ page, limit, notification_type });
+        setNotifications(data.notifications || []);
+        // calculate totalPages from response if available, else estimate
+        setTotalPages(data.totalPages || Math.ceil((data.total || data.notifications?.length || 10) / (limit || 10)));
+        Log("frontend", "info", "api", "Notifications fetched successfully");
+      } catch (err) {
+        setError(err.message);
+        Log("frontend", "error", "api", err.message);
+      } finally {
+        setLoading(false);
+      }
     };
 
     load();
-  }, [notifications]);
+  }, [page, limit, notification_type]);
 
-  const totalPages = 0;
-
-  return { notifications, total, totalPages, loading: false, error: true };
+  return { notifications, totalPages, loading, error };
 }
